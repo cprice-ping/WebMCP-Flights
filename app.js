@@ -872,7 +872,6 @@ function syncBookingTools() {
 
   if (changed) {
     renderToolCards();
-    if (typeof notifyToolsUpdate === "function") notifyToolsUpdate();
   }
 }
 
@@ -881,41 +880,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const footnote = document.getElementById("login-scope");
   if (footnote) footnote.textContent = CONFIG.PINGONE_SCOPES;
-
-  // ── Agent panel wiring ──────────────────────────────────────────
-  document.getElementById("btn-agent-connect")?.addEventListener("click", () => {
-    const state = (typeof getAgentConnectionState === "function")
-      ? getAgentConnectionState()
-      : "disconnected";
-    if (state === "connected") {
-      if (typeof disconnectAgent === "function") disconnectAgent();
-    } else {
-      const urlInput = document.getElementById("agent-url-input");
-      const url = urlInput?.value.trim();
-      if (!url) return;
-      connectToAgent(url, SITE_LABEL, buildToolManifest, invokeToolForAgent, onAgentTextMessage);
-    }
-  });
-
-  document.getElementById("btn-agent-send")?.addEventListener("click", () => {
-    const input = document.getElementById("agent-chat-input");
-    if (!input) return;
-    const text = input.value.trim();
-    if (!text) return;
-    sendUserMessage(text);
-    input.value = "";
-  });
-
-  document.getElementById("agent-chat-input")?.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      const input = e.target;
-      const text = input.value.trim();
-      if (!text) return;
-      sendUserMessage(text);
-      input.value = "";
-    }
-  });
 });
 
 function renderItinerary() {
@@ -1407,93 +1371,6 @@ async function mountApp() {
   logToolEvent(`Use search_flights to find available flights.`, "info");
 
   initProtectSDK();
-
-  // ── AG-UI Custom Agent ──────────────────────────────────────────────────────
-  const agentPanel = document.getElementById("agent-panel");
-  if (agentPanel) {
-    if (CONFIG.AGUI_AGENT_URL) {
-      agentPanel.classList.remove("hidden");
-      const urlInput = document.getElementById("agent-url-input");
-      if (urlInput) urlInput.value = CONFIG.AGUI_AGENT_URL;
-      connectToAgent(
-        CONFIG.AGUI_AGENT_URL,
-        SITE_LABEL,
-        buildToolManifest,
-        invokeToolForAgent,
-        onAgentTextMessage
-      );
-    } else {
-      agentPanel.classList.add("hidden");
-    }
-  }
-}
-
-// ============================================================
-// AG-UI Custom Agent bridge
-// ============================================================
-
-function buildToolManifest() {
-  return Object.entries(toolRegistry).map(([name, value]) => ({
-    name,
-    description: value.descriptor?.description || "",
-    parameters:  value.descriptor?.parameters  || { type: "object", properties: {} },
-  }));
-}
-
-async function invokeToolForAgent(toolCallId, name, argsString) {
-  const tool = toolRegistry[name];
-  if (!tool) return JSON.stringify({ error: `Unknown tool: ${name}` });
-
-  const mockClient = { requestUserInteraction: async (cb) => cb() };
-
-  let args;
-  try { args = JSON.parse(argsString); } catch { args = {}; }
-
-  const result = await tool.handler(
-    { __shopMcpMeta: { source: "custom-agent" }, arguments: args },
-    mockClient
-  );
-
-  return result?.content?.[0]?.text ?? JSON.stringify(result);
-}
-
-function onAgentTextMessage(delta, messageId, done) {
-  const thread = document.getElementById("agent-message-thread");
-  if (!thread) return;
-
-  thread.querySelector(".agent-thread-empty")?.remove();
-
-  let bubble = thread.querySelector(`[data-msg-id="${CSS.escape(messageId)}"]`);
-  if (!bubble) {
-    bubble = document.createElement("div");
-    bubble.className     = "agent-bubble agent-msg-assistant";
-    bubble.dataset.msgId = messageId;
-    thread.appendChild(bubble);
-  }
-
-  if (delta) bubble.textContent += delta;
-  if (done)  bubble.classList.add("agent-msg-done");
-
-  thread.scrollTop = thread.scrollHeight;
-}
-
-function sendUserMessage(text) {
-  const trimmed = text.trim();
-  if (!trimmed) return;
-
-  const thread = document.getElementById("agent-message-thread");
-  if (thread) {
-    thread.querySelector(".agent-thread-empty")?.remove();
-    const bubble = document.createElement("div");
-    bubble.className = "agent-bubble agent-msg-user";
-    bubble.textContent = trimmed;
-    thread.appendChild(bubble);
-    thread.scrollTop = thread.scrollHeight;
-  }
-
-  if (typeof sendToAgent === "function") {
-    sendToAgent({ type: "USER_MESSAGE", message: trimmed });
-  }
 }
 
 // ============================================================
