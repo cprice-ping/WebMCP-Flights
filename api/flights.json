@@ -1,0 +1,9 @@
+{
+  "flights": [
+    { "id": "f1", "airline": "SkyWay",    "origin": "SFO", "destination": "NYC", "date": "2026-05-15", "price": 289.00, "emoji": "✈️" },
+    { "id": "f2", "airline": "AirBridge", "origin": "SFO", "destination": "NYC", "date": "2026-05-15", "price": 342.00, "emoji": "✈️" },
+    { "id": "f3", "airline": "SkyWay",    "origin": "SFO", "destination": "LAX", "date": "2026-05-20", "price": 129.00, "emoji": "✈️" },
+    { "id": "f4", "airline": "PacificAir","origin": "JFK", "destination": "LHR", "date": "2026-05-15", "price": 589.00, "emoji": "✈️" },
+    { "id": "f5", "airline": "AirBridge", "origin": "ORD", "destination": "MIA", "date": "2026-06-01", "price": 198.00, "emoji": "✈️" }
+  ]
+}

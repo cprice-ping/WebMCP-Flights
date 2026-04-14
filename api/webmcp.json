@@ -1,0 +1,50 @@
+{
+  "siteLabel": "flights",
+  "description": "WebMCP Flights demo — flight search and booking with WebMCP + AG-UI custom agent support",
+  "tools": [
+    {
+      "name": "search_flights",
+      "description": "Searches available flights by origin, destination, and date. Returns matching flights. Requires an active user session.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "origin":      { "type": "string", "description": "Departure airport code (e.g. SFO)" },
+          "destination": { "type": "string", "description": "Arrival airport code (e.g. NYC)" },
+          "date":        { "type": "string", "description": "Travel date (YYYY-MM-DD)" },
+          "passengers":  { "type": "integer", "description": "Number of passengers (default 1)", "minimum": 1 },
+          "max_price":   { "type": "number",  "description": "Maximum price per ticket in USD" }
+        }
+      },
+      "annotations": { "readOnlyHint": "true" }
+    },
+    {
+      "name": "select_flight",
+      "description": "Selects a flight from search results by flight ID, placing it in the itinerary.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "flight_id": { "type": "string", "description": "Flight ID from search results" }
+        },
+        "required": ["flight_id"]
+      }
+    },
+    {
+      "name": "view_itinerary",
+      "description": "Returns the currently selected flight and booking total. Requires an active user session.",
+      "parameters": {},
+      "annotations": { "readOnlyHint": "true" }
+    },
+    {
+      "name": "clear_flight",
+      "description": "Removes the currently selected flight from the itinerary. Dynamically registered — only available when a flight is selected.",
+      "parameters": {},
+      "dynamic": true
+    },
+    {
+      "name": "book_flight",
+      "description": "Books the selected flight using the user's access_token as a Bearer credential. Requires user confirmation via WebMCP Elicitation before the request is sent. Dynamically registered — only available when a flight is selected.",
+      "parameters": {},
+      "dynamic": true
+    }
+  ]
+}

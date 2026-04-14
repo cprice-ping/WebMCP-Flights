@@ -1,0 +1,47 @@
+// PingOne OIDC Configuration
+// Replace these values with your PingOne environment settings
+// For GitHub Pages deployment, set these directly or via a build step
+
+const CONFIG = {
+  // Your PingOne Application Client ID
+  PINGONE_CLIENT_ID: "1e9994ca-366d-4954-b1d8-32c3506e9641",
+
+  // Your PingOne Environment ID
+  PINGONE_ENVIRONMENT_ID: "3f720e3e-ceb4-43a7-bb45-45b05eb26280",
+
+  // Redirect URI — must match what's registered in PingOne
+  // Auto-derived from the current page URL (query string stripped).
+  PINGONE_REDIRECT_URI: window.location.origin + window.location.pathname,
+
+  // OIDC scopes to request
+  PINGONE_SCOPES: "openid profile email",
+
+  // AG-UI Custom Agent WebSocket endpoint.
+  // Set to a wss:// URL to enable the Custom Agent panel and auto-connect on sign-in.
+  // Leave empty to hide the agent panel (BCA-only demo mode).
+  // ?agentUrl= query param overrides (persisted in sessionStorage).
+  AGUI_AGENT_URL: (() => {
+    const param = new URLSearchParams(window.location.search).get("agentUrl");
+    if (param) { sessionStorage.setItem("agentUrl", param); return param; }
+    const stored = sessionStorage.getItem("agentUrl");
+    if (stored) return stored;
+    return "";
+  })(),
+
+  // Backend API base URL.
+  // ?apiBase= query param overrides (persisted in sessionStorage so it survives
+  // the OIDC redirect) — useful for pointing a deployed frontend at a local server:
+  //   https://cprice-ping.github.io/WebMCP-Flights/?apiBase=http://localhost:3001/api
+  SHOP_API_BASE: (() => {
+    const param = new URLSearchParams(window.location.search).get("apiBase");
+    if (param) { sessionStorage.setItem("apiBase", param); return param; }
+    const stored = sessionStorage.getItem("apiBase");
+    const onLocalhost = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+    const storedIsLocal = stored && (stored.includes("localhost") || stored.includes("127.0.0.1"));
+    if (stored && !(storedIsLocal && !onLocalhost)) return stored;
+    return "https://webmcp-flightsapi.ping-devops.com/api";
+  })(),
+};
+
+// Derived: PingOne authorization server base URL
+CONFIG.PINGONE_AS_BASE = `https://auth.pingone.com/${CONFIG.PINGONE_ENVIRONMENT_ID}/as`;

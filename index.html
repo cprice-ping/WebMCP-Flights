@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FlightMCP — WebMCP Flights Demo</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!-- ============================================================
+       UNAUTHENTICATED VIEW
+  ============================================================ -->
+  <div id="view-login" class="view">
+    <div class="login-shell">
+      <div class="login-card">
+        <div class="brand">
+          <span class="brand-icon">✈️</span>
+          <h1>FlightMCP</h1>
+          <p class="brand-tagline">A WebMCP Flights Demo</p>
+        </div>
+
+        <div class="narrative-block">
+          <p>
+            This demo shows that <strong>session + client_id is sufficient
+            for agent identity</strong> — no separate agent OAuth required.
+          </p>
+          <p>
+            Sign in with PingOne to open the flight portal. An AI agent
+            interacts with the portal through WebMCP tools using your
+            existing session. The <code>client_id</code> in the token
+            is all the identity signal needed.
+          </p>
+        </div>
+
+        <button id="btn-login" class="btn-primary btn-lg">
+          Sign in with PingOne
+        </button>
+
+        <p class="login-footnote">
+          Auth via PingOne OIDC &mdash; <code id="login-scope"></code>
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       AUTHENTICATED VIEW
+  ============================================================ -->
+  <div id="view-app" class="view hidden">
+
+    <!-- Top nav -->
+    <header class="topnav">
+      <div class="topnav-left">
+        <span class="brand-icon-sm">✈️</span>
+        <span class="brand-name">FlightMCP</span>
+        <span class="demo-badge">WebMCP Demo</span>
+      </div>
+      <div class="topnav-right">
+        <button id="btn-toggle-inspector" class="btn-ghost btn-sm" title="Toggle Tools pane">Hide Tools</button>
+        <span id="nav-username" class="nav-username"></span>
+        <button id="btn-logout" class="btn-ghost btn-sm">Sign out</button>
+      </div>
+    </header>
+
+    <div class="app-layout">
+
+      <!-- ======================================================
+           LEFT COLUMN: Flights + Itinerary
+      ====================================================== -->
+      <main class="store-column">
+
+        <!-- Flight search results -->
+        <section class="section-products">
+          <h2 class="section-title">Available Flights</h2>
+          <div id="product-grid" class="product-grid">
+            <p style="color:var(--ping-muted);font-size:.875rem">
+              Use the <strong>search_flights</strong> tool in the console to find flights.
+            </p>
+          </div>
+        </section>
+
+        <!-- Itinerary (selected flight) -->
+        <section class="section-cart">
+          <h2 class="section-title">
+            Itinerary
+            <span id="cart-count" class="cart-badge">0</span>
+          </h2>
+          <div id="cart-list" class="cart-list">
+            <p class="cart-empty">No flight selected.</p>
+          </div>
+          <div id="cart-footer" class="cart-footer hidden">
+            <div class="cart-total">
+              Total: <strong id="cart-total">$0.00</strong>
+            </div>
+            <button id="btn-checkout" class="btn-primary">
+              Book Flight
+            </button>
+          </div>
+        </section>
+
+        <!-- Booking confirmation modal -->
+        <div id="modal-checkout" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+          <div class="modal-backdrop"></div>
+          <div class="modal-card">
+            <h3 id="modal-title">Confirm Booking</h3>
+            <p id="modal-summary" class="modal-summary"></p>
+            <div class="modal-note">
+              <span class="elicitation-label">WebMCP Elicitation</span>
+              The agent has requested booking. Your confirmation is required before any booking is completed.
+            </div>
+            <div class="modal-actions">
+              <button id="modal-cancel" class="btn-ghost">Cancel</button>
+              <button id="modal-confirm" class="btn-primary">Confirm Booking</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- MFA / OTP elicitation modal -->
+        <div id="modal-otp" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="otp-modal-title">
+          <div class="modal-backdrop"></div>
+          <div class="modal-card">
+            <h3 id="otp-modal-title">🔒 Step-Up Authentication Required</h3>
+            <p id="otp-hint" class="modal-summary"></p>
+            <div class="modal-note">
+              <span class="elicitation-label">WebMCP Elicitation</span>
+              PingOne Authorize requires MFA to complete this booking. Enter the one-time code to proceed.
+            </div>
+            <div class="otp-input-row">
+              <input id="otp-input" type="text" inputmode="numeric" autocomplete="one-time-code"
+                     maxlength="8" placeholder="Enter OTP" class="otp-input" />
+            </div>
+            <div class="modal-actions">
+              <button id="otp-cancel" class="btn-ghost">Cancel</button>
+              <button id="otp-submit" class="btn-primary">Verify &amp; Complete</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Verify transaction (QR + polling) elicitation modal -->
+        <div id="modal-verify" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="verify-modal-title">
+          <div class="modal-backdrop"></div>
+          <div class="modal-card">
+            <h3 id="verify-modal-title">🔐 Verify Transaction</h3>
+            <p id="verify-hint" class="modal-summary"></p>
+            <div class="modal-note">
+              <span class="elicitation-label">WebMCP Elicitation</span>
+              Scan this QR code with the PingOne Verify app to approve the transaction. The page will continue automatically once approved.
+            </div>
+            <div class="verify-qr-wrap">
+              <img id="verify-qr-img" class="verify-qr-img" alt="Transaction verification QR code" />
+            </div>
+            <div id="verify-code-wrap" class="verify-code-wrap hidden">
+              <div class="verify-code-label">Verification code — confirm this matches what PingOne Verify shows you</div>
+              <div id="verify-code" class="verify-code"></div>
+            </div>
+            <p id="verify-status" class="verify-status"></p>
+            <div class="modal-actions">
+              <button id="verify-cancel" class="btn-ghost">Cancel</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Booking success -->
+        <div id="order-success" class="order-success hidden">
+          <div class="success-icon">✓</div>
+          <h3>Flight Booked!</h3>
+          <p id="order-detail"></p>
+          <button id="btn-continue" class="btn-ghost btn-sm">Back to Search</button>
+        </div>
+
+        <!-- Booking denied -->
+        <div id="order-denied" class="order-denied hidden">
+          <div class="denied-icon">✗</div>
+          <h3>Booking Denied</h3>
+          <p id="order-denied-detail"></p>
+          <button id="btn-continue-denied" class="btn-ghost btn-sm">Back to Itinerary</button>
+        </div>
+
+      </main>
+
+      <!-- ======================================================
+           RIGHT COLUMN: Tool Console + Custom Agent + Token Inspector
+      ====================================================== -->
+      <aside class="inspector-column">
+
+        <!-- Tool console -->
+        <section class="panel panel-console">
+          <div class="panel-header">
+            <span class="panel-icon">⚙</span>
+            <h3>WebMCP Tool Console</h3>
+            <span class="panel-badge" id="tool-count-badge"></span>
+          </div>
+          <p class="panel-desc">
+            Simulate agent tool calls. In production, an AI agent would
+            invoke these via <code>navigator.modelContext</code>.
+          </p>
+
+          <div id="tool-list" class="tool-list">
+            <!-- Generated from toolRegistry by app.js -->
+          </div>
+
+          <!-- Tool output log -->
+          <div class="console-log-header">Tool output</div>
+          <div id="tool-log" class="tool-log">
+            <div class="log-entry log-info">Ready. Call a tool above to see output.</div>
+          </div>
+        </section>
+
+        <!-- Custom Agent panel -->
+        <section class="panel panel-agent hidden" id="agent-panel">
+          <div class="panel-header">
+            <span class="panel-icon">🤖</span>
+            <h3>Custom Agent</h3>
+            <span id="agent-status-badge" class="agent-status agent-status-disconnected">○ Disconnected</span>
+          </div>
+          <p class="panel-desc">
+            AG-UI WebSocket bridge — an external custom agent drives tools across
+            multiple site tabs. Tools execute in this tab using the active session.
+          </p>
+          <div class="agent-connect-row">
+            <input id="agent-url-input" type="text"
+                   placeholder="wss://agent.example.com/ws"
+                   class="agent-url-input" />
+            <button id="btn-agent-connect" class="btn-ghost btn-sm">Connect</button>
+          </div>
+          <div id="agent-message-thread" class="agent-message-thread">
+            <div class="agent-thread-empty">No messages yet. Connect an agent to begin.</div>
+          </div>
+          <div class="agent-chat-row">
+            <input id="agent-chat-input" type="text"
+                   placeholder="Send a message to the agent…"
+                   class="agent-chat-input" />
+            <button id="btn-agent-send" class="btn-primary btn-sm">Send</button>
+          </div>
+        </section>
+
+        <!-- Token inspector -->
+        <section class="panel panel-token">
+          <div class="panel-header">
+            <span class="panel-icon">🔑</span>
+            <h3>Token Inspector</h3>
+            <span class="panel-badge panel-badge-api">Access Token</span>
+            <span class="panel-badge panel-badge-key">ID Token</span>
+          </div>
+          <p class="panel-desc">
+            Decoded JWT claims from the active PingOne session.
+            The <strong>access_token</strong> is what tools forward as a Bearer credential.
+            The <strong>id_token</strong> carries identity claims for the UI session.
+          </p>
+
+          <div class="token-highlight-box">
+            <div class="highlight-label">Access Token — Agent Identity Signal</div>
+            <div class="highlight-content">
+              <span class="claim-key">aud</span>
+              <span id="token-at-aud" class="claim-value claim-value-highlight">—</span>
+            </div>
+            <div class="highlight-content" style="margin-top:.4rem">
+              <span class="claim-key">client_id</span>
+              <span id="token-at-client-id" class="claim-value claim-value-highlight">—</span>
+            </div>
+            <p class="highlight-note">
+              The RS validates <code>aud</code> (is this token intended for me?) and
+              <code>client_id</code> (which application obtained it?). The
+              <code>client_id</code> is the agent identity signal — no separate agent
+              credential required.
+            </p>
+          </div>
+
+          <div class="token-narrative">
+            <div class="narrative-step">
+              <span class="step-num">1</span>
+              <div>
+                User authenticates via PingOne OIDC.
+                Both an <code>id_token</code> (identity) and
+                <code>access_token</code> (credential) are issued.
+              </div>
+            </div>
+            <div class="narrative-step">
+              <span class="step-num">2</span>
+              <div>
+                Agent calls WebMCP tools using the
+                <em>same session</em> — no separate OAuth flow.
+              </div>
+            </div>
+            <div class="narrative-step">
+              <span class="step-num">3</span>
+              <div>
+                The RS receives the <code>access_token</code> as Bearer.
+                It validates <code>aud</code>, <code>client_id</code>, and
+                <code>scope</code>. The <code>client_id</code> is the agent signal.
+                <strong>No extra credential needed.</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="claims-section">
+            <div class="token-tabs">
+              <button class="token-tab token-tab-active" data-tab="at">Access Token <span class="token-tab-badge">Bearer</span></button>
+              <button class="token-tab" data-tab="it">ID Token <span class="token-tab-badge">Session</span></button>
+            </div>
+            <div id="tab-at">
+              <div id="at-claims-table" class="claims-table"><!-- Populated by JS --></div>
+            </div>
+            <div id="tab-it" class="hidden">
+              <div id="it-claims-table" class="claims-table"><!-- Populated by JS --></div>
+            </div>
+          </div>
+        </section>
+
+      </aside>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       SCRIPTS
+  ============================================================ -->
+  <script src="https://apps.pingone.com/signals/web-sdk/5.6.0/signals-sdk.js" defer></script>
+  <script src="config.js"></script>
+  <script src="ag-ui-client.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+# FlightMCP API — local development
+#
+# Usage:
+#   cp .env.example .env   # fill in your values
+#   docker-compose up --build
+
+services:
+  flightapi:
+    build: .
+    ports:
+      - "3001:3001"
+    env_file: .env
+    volumes:
+      - ./flights.json:/app/flights.json:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3001/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
